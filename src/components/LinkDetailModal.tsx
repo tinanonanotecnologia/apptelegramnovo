@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { TelegramLinkItem, ReviewItem } from "@/lib/types";
+import { TelegramLinkItem } from "@/lib/types";
 import {
   X,
   Send,
@@ -60,6 +60,7 @@ export function LinkDetailModal({
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewComment, setReviewComment] = useState("");
   const [reviewSubmitting, setReviewSubmitting] = useState(false);
+  const [reviewFeedback, setReviewFeedback] = useState<{ linkId: number; message: string; error: boolean } | null>(null);
 
   useEffect(() => {
     if (!linkId) return;
@@ -132,9 +133,10 @@ export function LinkDetailModal({
 
   const handleSubmitReview = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!linkData || !reviewComment.trim()) return;
+    if (!linkData || !reviewComment.trim() || reviewSubmitting) return;
 
     setReviewSubmitting(true);
+    setReviewFeedback(null);
     try {
       const res = await fetch(`/api/links/${linkData.id}/review`, {
         method: "POST",
@@ -147,26 +149,19 @@ export function LinkDetailModal({
       });
 
       const resData = await res.json();
-      if (resData.success) {
-        triggerConfetti();
-        if (showToast) showToast("Avaliação publicada com sucesso!");
-        // Update local reviews list
-        const updatedReviews = [resData.data, ...(linkData.reviews || [])];
-        const updatedLink = {
-          ...linkData,
-          reviews: updatedReviews,
-          ratingAvg: resData.newAvg,
-          ratingCount: resData.totalRatings,
-        };
-        setLinkData(updatedLink);
-        if (onLinkUpdated) onLinkUpdated(updatedLink);
+      if (res.ok && resData.success) {
+        const message = "Comentário enviado para análise. Ele aparecerá após aprovação da moderação.";
+        setReviewFeedback({ linkId: linkData.id, message, error: false });
+        showToast?.(message);
         setReviewComment("");
         setReviewName("");
+        setReviewRating(5);
       } else {
-        if (showToast) showToast("Erro ao enviar avaliação.");
+        const message = resData.error || "Não foi possível enviar o comentário. Tente novamente.";
+        setReviewFeedback({ linkId: linkData.id, message, error: true });
       }
-    } catch (err) {
-      console.error(err);
+    } catch {
+      setReviewFeedback({ linkId: linkData.id, message: "Não foi possível enviar o comentário. Verifique sua conexão e tente novamente.", error: true });
     } finally {
       setReviewSubmitting(false);
     }
@@ -448,6 +443,9 @@ export function LinkDetailModal({
                   <input
                     type="text"
                     placeholder="Seu nome (opcional)"
+                    aria-label="Seu nome (opcional)"
+                    maxLength={100}
+                    disabled={reviewSubmitting}
                     value={reviewName}
                     onChange={(e) => setReviewName(e.target.value)}
                     className="flex-1 min-w-[150px] p-2 rounded-xl glass-input text-xs text-white placeholder-slate-400"
@@ -459,6 +457,9 @@ export function LinkDetailModal({
                       <button
                         key={star}
                         type="button"
+                        aria-label={`${star} ${star === 1 ? "estrela" : "estrelas"}`}
+                        aria-pressed={reviewRating === star}
+                        disabled={reviewSubmitting}
                         onClick={() => setReviewRating(star)}
                         className="p-1 hover:scale-110 transition-transform cursor-pointer"
                       >
@@ -478,9 +479,13 @@ export function LinkDetailModal({
                   <input
                     type="text"
                     placeholder="O que você achou deste canal/bot?"
+                    aria-label="Seu comentário sobre este link"
+                    aria-describedby="review-moderation-hint"
+                    maxLength={2000}
+                    disabled={reviewSubmitting}
                     value={reviewComment}
                     onChange={(e) => setReviewComment(e.target.value)}
-                    className="flex-1 p-2 rounded-xl glass-input text-xs text-white placeholder-slate-400"
+                    className="flex-1 min-w-0 p-2 rounded-xl glass-input text-xs text-white placeholder-slate-400"
                     required
                   />
                   <button
@@ -491,6 +496,14 @@ export function LinkDetailModal({
                     {reviewSubmitting ? "Enviando..." : "Avaliar"}
                   </button>
                 </div>
+                <p id="review-moderation-hint" className="text-xs text-slate-400">
+                  Sua avaliação e seu comentário serão publicados após aprovação da moderação.
+                </p>
+                {reviewFeedback?.linkId === linkData.id && (
+                  <p role={reviewFeedback.error ? "alert" : "status"} className={`text-xs ${reviewFeedback.error ? "text-rose-300" : "text-emerald-300"}`}>
+                    {reviewFeedback.message}
+                  </p>
+                )}
               </form>
 
               {/* Existing Reviews List */}
@@ -501,15 +514,15 @@ export function LinkDetailModal({
                       key={rev.id}
                       className="p-3 rounded-2xl bg-white/[0.03] border border-white/5 space-y-1"
                     >
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-semibold text-white">{rev.authorName}</span>
-                        <div className="flex items-center gap-0.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="min-w-0 break-words text-xs font-semibold text-white [overflow-wrap:anywhere]">{rev.authorName}</span>
+                        <div className="flex shrink-0 items-center gap-0.5">
                           {Array.from({ length: rev.rating }).map((_, i) => (
                             <Star key={i} className="w-3 h-3 fill-amber-400 text-amber-400" />
                           ))}
                         </div>
                       </div>
-                      <p className="text-xs text-slate-300">{rev.comment}</p>
+                      <p className="whitespace-pre-wrap break-words text-xs text-slate-300 [overflow-wrap:anywhere]">{rev.comment}</p>
                     </div>
                   ))
                 ) : (

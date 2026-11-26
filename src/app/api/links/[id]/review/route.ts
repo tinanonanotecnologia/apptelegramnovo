@@ -25,7 +25,7 @@ export async function POST(
     }
 
     const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
-    if (!body || typeof body !== "object") {
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
       return NextResponse.json({ success: false, error: "Corpo da requisição inválido." }, { status: 400 });
     }
     const { authorName = "Usuário", rating = 5, comment } = body;
@@ -44,7 +44,7 @@ export async function POST(
       return NextResponse.json({ success: false, error: "Nome do autor inválido." }, { status: 400 });
     }
 
-    // 1. Insert review
+    // The public request cannot choose its moderation status.
     const [newReview] = await db
       .insert(reviews)
       .values({
@@ -52,33 +52,19 @@ export async function POST(
         authorName: cleanAuthorName,
         rating: numRating,
         comment: cleanComment,
+        status: "pending",
       })
       .returning();
 
-    // 2. Recalculate average
-    const allReviews = await db
-      .select({ rating: reviews.rating })
-      .from(reviews)
-      .where(eq(reviews.linkId, linkId));
-
-    const totalRatings = allReviews.length;
-    const sumRatings = allReviews.reduce((acc, r) => acc + r.rating, 0);
-    const newAvg = (sumRatings / totalRatings).toFixed(2);
-
-    await db
-      .update(telegramLinks)
-      .set({
-        ratingAvg: newAvg,
-        ratingCount: totalRatings,
-      })
-      .where(eq(telegramLinks.id, linkId));
-
-    return NextResponse.json({
-      success: true,
-      data: newReview,
-      newAvg,
-      totalRatings,
-    });
+    // Public scores change only when an authenticated moderator approves a review.
+    return NextResponse.json(
+      {
+        success: true,
+        data: newReview,
+        message: "Comentário enviado para análise. Ele aparecerá após aprovação.",
+      },
+      { status: 201, headers: { "Cache-Control": "no-store" } }
+    );
   } catch (error) {
     console.error("Error creating review:", error);
     return NextResponse.json({ success: false, error: "Erro ao enviar avaliação" }, { status: 500 });

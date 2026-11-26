@@ -51,11 +51,11 @@ export async function GET(
       .from(categories)
       .where(eq(categories.id, link.categoryId));
 
-    // Fetch reviews
+    // Pending and rejected comments must never be returned by the public API.
     const linkReviews = await db
       .select()
       .from(reviews)
-      .where(eq(reviews.linkId, linkId))
+      .where(and(eq(reviews.linkId, linkId), eq(reviews.status, "approved")))
       .orderBy(desc(reviews.createdAt))
       .limit(20);
 

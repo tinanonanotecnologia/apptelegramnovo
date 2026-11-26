@@ -3,11 +3,13 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "node scripts/migrate-review-moderation.cjs --production-build && next build",
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
+    "test:reviews": "node scripts/test-review-moderation.mjs",
     "db:push": "drizzle-kit push",
+    "db:migrate:reviews": "node scripts/migrate-review-moderation.cjs",
     "generate:icons": "node scripts/generate-icons.js",
     "generate:brand": "node scripts/generate-brand-assets.js",
     "android:assetlinks": "node scripts/generate-assetlinks.js",
@@ -31,6 +33,8 @@
     "tailwind-merge": "^3.7.0"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.0",
+    "@electric-sql/pglite-socket": "^0.3.0",
     "@tailwindcss/postcss": "4.1.17",
     "@types/node": "22.19.15",
     "@types/pg": "8.18.0",

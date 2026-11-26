@@ -1,4 +1,5 @@
-import { pgTable, text, serial, integer, boolean, timestamp, numeric, jsonb } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, boolean, timestamp, numeric, jsonb, index, check } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 
 export const categories = pgTable("categories", {
   id: text("id").primaryKey(), // e.g. 'tech', 'crypto', 'promos'
@@ -43,8 +44,13 @@ export const reviews = pgTable("reviews", {
   authorName: text("author_name").notNull().default("Usuário Anônimo"),
   rating: integer("rating").notNull().default(5),
   comment: text("comment").notNull(),
+  status: text("status").$type<"pending" | "approved" | "rejected">().notNull().default("pending"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+}, (table) => [
+  index("reviews_status_created_at_idx").on(table.status, table.createdAt),
+  index("reviews_link_status_idx").on(table.linkId, table.status),
+  check("reviews_status_check", sql`${table.status} IN ('pending', 'approved', 'rejected')`),
+]);
 
 export const linkReports = pgTable("link_reports", {
   id: serial("id").primaryKey(),

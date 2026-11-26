@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { CategoryItem, TelegramLinkItem } from "@/lib/types";
 import { CategoryManagement } from "./CategoryManagement";
+import { ReviewManagement } from "./ReviewManagement";
 import { ModerationLinkEditModal } from "./ModerationLinkEditModal";
 import {
   X,
@@ -22,6 +23,7 @@ import {
   UsersRound,
   Search,
   Bell,
+  MessageSquare,
 } from "lucide-react";
 
 interface AdminModerationModalProps {
@@ -65,7 +67,7 @@ export function AdminModerationModal({
   const [showPassword, setShowPassword] = useState(false);
   const [loginSubmitting, setLoginSubmitting] = useState(false);
   const [loginError, setLoginError] = useState("");
-  const [activeTab, setActiveTab] = useState<"links" | "reports" | "categories" | "online" | "notifications" | "notificationHistory" | "analytics">("links");
+  const [activeTab, setActiveTab] = useState<"links" | "reviews" | "reports" | "categories" | "online" | "notifications" | "notificationHistory" | "analytics">("links");
   const [links, setLinks] = useState<TelegramLinkItem[]>([]);
   const [categories, setCategories] = useState<CategoryItem[]>([]);
   const [reports, setReports] = useState<ReportItem[]>([]);
@@ -88,6 +90,11 @@ export function AdminModerationModal({
   const [notificationHistory, setNotificationHistory] = useState<Array<{ id: number; title: string; body: string; url: string; sentCount: number; failedCount: number; createdAt: string }>>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [analytics, setAnalytics] = useState<any>(null);
+
+  const handleReviewUnauthorized = useCallback(() => {
+    setAuthStatus("login");
+    setLoginError("Sua sessão expirou. Entre novamente para continuar.");
+  }, []);
 
   const filteredLinks = useMemo(() => {
     const query = linkSearch.trim().toLocaleLowerCase("pt-BR");
@@ -579,7 +586,7 @@ export function AdminModerationModal({
             </div>
             <div>
               <h3 className="text-lg font-bold text-white">Painel de Moderação</h3>
-              <p className="text-xs text-slate-300">Gerencie canais, aprove cadastros e analise denúncias.</p>
+              <p className="text-xs text-slate-300">Gerencie links, aprove comentários e analise denúncias.</p>
             </div>
           </div>
 
@@ -613,6 +620,17 @@ export function AdminModerationModal({
               }`}
             >
               Links ({links.length})
+            </button>
+            <button
+              onClick={() => setActiveTab("reviews")}
+              className={`flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-all ${
+                activeTab === "reviews"
+                  ? "border border-cyan-400/30 bg-cyan-500/25 text-cyan-200"
+                  : "text-slate-400 hover:text-white"
+              }`}
+            >
+              <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
+              Comentários
             </button>
             <button
               onClick={() => setActiveTab("reports")}
@@ -706,7 +724,9 @@ export function AdminModerationModal({
         </div>
 
         <div className="flex-1 overflow-y-auto py-3 space-y-3 pr-1">
-          {loading ? (
+          {activeTab === "reviews" ? (
+            <ReviewManagement onUnauthorized={handleReviewUnauthorized} onRefreshData={onRefreshData} showToast={showToast} />
+          ) : loading ? (
             <div className="py-12 text-center text-xs text-slate-400">Carregando dados...</div>
           ) : activeTab === "notifications" ? (
             <form onSubmit={handleSendNotification} className="mx-auto w-full max-w-xl space-y-4 rounded-2xl border border-violet-400/20 bg-violet-500/10 p-5">
